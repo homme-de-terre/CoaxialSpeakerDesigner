@@ -2418,6 +2418,110 @@ test('Native SwiftUI FRD Import/Export Dialog Visibility - TabFlowLayout Wrappin
   assert.ok(minProbe.width < 160, `Minimum intrinsic width (${minProbe.width}pt) must be < 160pt so window never overflows screen`);
 });
 
+test('Schematic PDF Tweeter Branch Title Clearance - Moved Up 30 Units Above CD Horn EQ Designators', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { generateSchematicPDF } = await import('../src/utils/pdfExporter.js');
+
+  const pdfOutput = generateSchematicPDF({
+    driverName: 'Altec Lansing 604-8K',
+    manufacturer: 'Altec Lansing',
+    ts: { fs: 24.0, qes: 0.31, qms: 3.8, qts: 0.287, vas: 510.0, re: 6.4, le: 1.0, spl: 98.0 },
+    tweeter: { fs: 1200, re: 6.5, le: 0.12, spl: 105.0, nominalImpedance: 8 },
+    cabinetCalculations: {
+      enclosureType: 'sealed',
+      vb: 133.72,
+      fc: 48.3,
+      f3: 61.4,
+      actualQtc: 0.577,
+      qmc: 3.12,
+      alpha: 3.05
+    },
+    fx: 1500,
+    wooferOrder: 'fourthOrderLR',
+    tweeterOrder: 'fourthOrderLR',
+    enableZobel: true,
+    enableLPad: true,
+    enableCDHornComp: true,
+    cdHornCornerHz: 3500,
+    cdHornBoostDB: 6.0,
+    enableAllpass: true,
+    acousticDelayMM: 71.0,
+    apfOptimization: {
+      f0: 2616,
+      q: 0.65,
+      rmsErrorDeg: 3.02,
+      alignmentStatus: { level: 'green', label: 'Phase Aligned (Optimal)' },
+      warnings: []
+    },
+    crossoverComponents: {
+      L1: 0.82,
+      C1: 5.60,
+      L2: 0.27,
+      C2: 12.00,
+      L_AP: 0.62,
+      C_AP: 15.00,
+      R_zobel: 8.20,
+      C_zobel: 16.00,
+      C_HP1: 13.00,
+      L_HP1: 2.00,
+      C_HP2: 39.00,
+      L_HP2: 0.91,
+      R1_lpad: 3.60,
+      R2_lpad: 5.10,
+      C_cd: 11.00,
+      R_cd: 0.39
+    }
+  });
+
+  // Extract PDF bottom-up baseline Y for Tweeter Branch Title and C_eq / R_eq badges
+  const titleMatch = pdfOutput.match(/BT \/F2 9\.50 Tf [\d.]+ ([\d.]+) Td \(TWEETER HIGH-PASS .*?\) Tj ET/);
+  const ceqMatch = pdfOutput.match(/BT \/F2 7\.50 Tf [\d.]+ ([\d.]+) Td \(C_eq: 11\.00 uF\) Tj ET/);
+  const reqMatch = pdfOutput.match(/BT \/F2 7\.50 Tf [\d.]+ ([\d.]+) Td \(R_eq: 0\.39 Ohm\) Tj ET/);
+
+  assert.ok(titleMatch, 'Page 1 stream must contain TWEETER HIGH-PASS title text command');
+  assert.ok(ceqMatch, 'Page 1 stream must contain C_eq designator badge text command');
+  assert.ok(reqMatch, 'Page 1 stream must contain R_eq designator badge text command');
+
+  const titleBaselinePDFY = parseFloat(titleMatch[1]);
+  const ceqBaselinePDFY = parseFloat(ceqMatch[1]);
+  const reqBaselinePDFY = parseFloat(reqMatch[1]);
+
+  // Previously tweeterHeaderY = boxY + 242 = 334 -> PDF baseline = 595 - (334 + 9.5*0.85) = 252.93.
+  // Moved up by 30 units: tweeterHeaderY = boxY + 212 = 304 -> PDF baseline = 595 - (304 + 9.5*0.85) = 282.93.
+  assert.ok(
+    Math.abs(titleBaselinePDFY - 282.93) < 0.05,
+    `Tweeter title PDF baseline Y must be 282.93 (moved up 30 units from 252.93), got ${titleBaselinePDFY}`
+  );
+  assert.equal(ceqBaselinePDFY, reqBaselinePDFY, 'C_eq and R_eq designator badges share the bypass branch Y level');
+
+  // Verify C_eq / R_eq badge top edge (PDF Y = 595 - (357 - 18 - 2) = 258.0) has > 20pt clearance below tweeter title
+  const badgeTopEdgePDFY = 595.0 - (92.0 + 305.0 - 40.0 - 18.0 - 2.0); // 258.0
+  const titleBottomEdgePDFY = titleBaselinePDFY - 2.5; // allow descenders below baseline
+  assert.ok(
+    titleBottomEdgePDFY - badgeTopEdgePDFY >= 20.0,
+    `Tweeter branch title bottom (${titleBottomEdgePDFY.toFixed(2)}) must stay >= 20pt above CD horn EQ designator badge top (${badgeTopEdgePDFY.toFixed(2)})`
+  );
+
+  // Verify tweeter title top edge stays cleanly below woofer ground rail (PDF Y = 595 - 287 = 308.0) and branch separator (PDF Y = 595 - 296 = 299.0)
+  const titleTopEdgePDFY = 595.0 - (92.0 + 212.0); // 291.0
+  const branchSeparatorPDFY = 595.0 - (92.0 + 204.0); // 299.0
+  const wooferGroundPDFY = 595.0 - (92.0 + 195.0); // 308.0
+  assert.ok(titleTopEdgePDFY < branchSeparatorPDFY - 5.0, 'Tweeter title must sit below dashed branch separator');
+  assert.ok(branchSeparatorPDFY < wooferGroundPDFY - 5.0, 'Dashed branch separator must sit below woofer ground rail');
+
+  // Verify Swift PDFExporter.swift and embedded native bundle match the 30-unit upward shift
+  const swiftPDFPath = path.resolve(process.cwd(), 'CoaxialSpeakerDesigner/Sources/CoaxialSpeakerDesigner/Services/PDFExporter.swift');
+  const bundledSwiftPDFPath = path.resolve(process.cwd(), 'CoaxialSpeakerDesigner/CoaxialSpeakerDesigner_Native.app/Contents/Resources/SwiftPackage/Sources/CoaxialSpeakerDesigner/Services/PDFExporter.swift');
+  const swiftPDF = fs.readFileSync(swiftPDFPath, 'utf8');
+  const bundledSwiftPDF = fs.readFileSync(bundledSwiftPDFPath, 'utf8');
+
+  assert.ok(swiftPDF.includes('let tweeterHeaderY = boxRect.minY + 212.0'), 'PDFExporter.swift must set tweeterHeaderY = boxRect.minY + 212.0');
+  assert.ok(swiftPDF.includes('let branchSeparatorY = boxRect.minY + 204.0'), 'PDFExporter.swift must set branchSeparatorY = boxRect.minY + 204.0');
+  assert.equal(bundledSwiftPDF, swiftPDF, 'Embedded CoaxialSpeakerDesigner_Native.app PDFExporter.swift must match source');
+});
+
+
 
 
 

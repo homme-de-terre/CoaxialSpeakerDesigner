@@ -97,7 +97,11 @@ let package = Package(
     dest_sources = os.path.join(dest_pkg_dir, "Sources", "CoaxialSpeakerDesigner")
     if os.path.exists(dest_sources):
         shutil.rmtree(dest_sources)
-    shutil.copytree(SOURCES_DIR, dest_sources)
+    shutil.copytree(
+        SOURCES_DIR,
+        dest_sources,
+        ignore=shutil.ignore_patterns("#*#", ".#*", "*~", ".DS_Store")
+    )
 
 
 def build_native_app_bundle(bundle_dir, binary_path, source_hash, include_swift_sources=True):

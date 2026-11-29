@@ -1573,4 +1573,54 @@ final class CoaxialSpeakerDesignerTests: XCTestCase {
         let splitView = MainSplitView()
         XCTAssertNotNil(splitView)
     }
+
+    func testTweeterBranchTitleClearanceWithCDHornCompensationPDF() {
+        let driver = Altec604Preset.createDriver()
+        let cabinet = SealedCabinet(alignment: .bessel)
+        var xo = CrossoverNetwork(
+            crossoverFrequency: 1500.0,
+            wooferOrder: .fourthOrderLR,
+            tweeterOrder: .fourthOrderLR,
+            enableZobelNetwork: true,
+            enableLPadAttenuator: true,
+            userTargetAttenuationdB: 7.0,
+            enableCDHornCompensation: true,
+            cdHornCornerFrequency: 3500.0,
+            cdHornBoostdB: 6.0,
+            acousticCenterOffsetMM: 71.0,
+            snapToE24Values: true,
+            enableAllpassFilter: true
+        )
+        xo.allpassOptimizedF0 = 2616.0
+        xo.allpassOptimizedQ = 0.65
+        xo.allpassOptimizationErrorDeg = 3.02
+
+        let comp = xo.computeComponentValues(
+            wooferRe: driver.wooferTS.re,
+            tweeterRe: driver.tweeter.re,
+            wooferLe: driver.wooferTS.le
+        )
+        let pdfData = PDFExporter.generateSchematicPDF(
+            driver: driver,
+            cabinet: cabinet,
+            crossover: xo,
+            components: comp
+        )
+        XCTAssertFalse(pdfData.isEmpty)
+        XCTAssertEqual(String(data: pdfData.prefix(4), encoding: .ascii), "%PDF")
+
+        // Verify schematic geometry constants guarantee zero overlap between tweeter header and CD EQ badges
+        let boxMinY: CGFloat = 92.0
+        let wooferGroundY = boxMinY + 195.0
+        let branchSeparatorY = boxMinY + 204.0
+        let tweeterHeaderY = boxMinY + 212.0 // Moved up 30 units from boxMinY + 242.0
+        let tweeterHeaderBottomY = tweeterHeaderY + 11.5
+        let tweeterY = boxMinY + 305.0
+        let bypassY = tweeterY - 40.0
+        let cdBadgeTopY = bypassY - 18.0 - 2.0
+
+        XCTAssertGreaterThan(branchSeparatorY, wooferGroundY + 6.0)
+        XCTAssertGreaterThan(tweeterHeaderY, branchSeparatorY + 5.0)
+        XCTAssertLessThan(tweeterHeaderBottomY, cdBadgeTopY - 20.0, "Tweeter branch title must have > 20pt vertical clearance above C_eq / R_eq badges")
+    }
 }

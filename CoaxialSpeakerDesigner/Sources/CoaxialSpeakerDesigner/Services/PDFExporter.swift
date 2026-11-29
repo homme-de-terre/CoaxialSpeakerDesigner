@@ -308,10 +308,10 @@ public class SchematicReportRenderer {
         let wooferGroundY = boxRect.minY + 195.0
 
         // Branch Separator Level
-        let branchSeparatorY = boxRect.minY + 225.0
+        let branchSeparatorY = boxRect.minY + 204.0
 
         // Tweeter Branch Levels (Bottom Tier)
-        let tweeterHeaderY = boxRect.minY + 242.0
+        let tweeterHeaderY = boxRect.minY + 212.0
         let tweeterY = boxRect.minY + 305.0
         let tweeterGroundY = boxRect.minY + 435.0
 

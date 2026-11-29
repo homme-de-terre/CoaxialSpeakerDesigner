@@ -408,8 +408,8 @@ export function generateSchematicPDF({
   const wooferHeaderY = boxY + 16.0;
   const wooferY = boxY + 65.0;
   const wooferGroundY = boxY + 195.0;
-  const branchSeparatorY = boxY + 225.0;
-  const tweeterHeaderY = boxY + 242.0;
+  const branchSeparatorY = boxY + 204.0;
+  const tweeterHeaderY = boxY + 212.0;
   const tweeterY = boxY + 305.0;
   const tweeterGroundY = boxY + 435.0;
 
